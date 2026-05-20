@@ -1,0 +1,48 @@
+workflows:
+  ios-app-store:
+    name: Livraisanté — App Store
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    integrations:
+      app_store_connect: codemagic_apple
+
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.livraisante.app
+      vars:
+        BUNDLE_ID: com.livraisante.app
+        APP_STORE_APPLE_ID: 1  # sera rempli après création sur App Store Connect
+      xcode: latest
+      cocoapods: default
+
+    scripts:
+      - name: Install CocoaPods dependencies
+        script: |
+          cd $CM_BUILD_DIR
+          pod install --repo-update || true
+
+      - name: Set bundle identifier
+        script: |
+          cd $CM_BUILD_DIR
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "Livraisanté/Info.plist"
+
+      - name: Build iOS for App Store
+        script: |
+          xcode-project build-ipa \
+            --workspace "$CM_BUILD_DIR/Livraisanté.xcworkspace" \
+            --scheme "Livraisanté" \
+            --archive-flags="-destination 'generic/platform=iOS'" \
+            --config Release
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false  # passer à true pour soumission directe
